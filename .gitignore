@@ -11,6 +11,7 @@ captures/
 *.jks
 *.keystore
 askey1
+key1
 *.apk
 !app/src/**/*.apk
 docs/superpowers/

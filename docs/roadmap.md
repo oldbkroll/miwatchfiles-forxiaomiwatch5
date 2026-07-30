@@ -24,6 +24,6 @@ M3 真机记录见 `docs/context/m3-foreground-file-operation-service-closeout.m
 
 ## M4：可选能力
 
-- [ ] 内置视频播放
+- [ ] 内置视频播放（Watch 5 已验证本地 MP4 解码、播放控件、返回及“播放保持亮屏”设置；拖动进度、后台返回与外部应用兜底仍待独立验收）
 - [ ] ZIP 查看
 - [ ] ZIP 解压

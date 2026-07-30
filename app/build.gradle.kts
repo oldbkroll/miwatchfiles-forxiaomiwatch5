@@ -15,8 +15,8 @@ android {
         // Xiaomi's watch firmware exposes the legacy Files & Media permission UI,
         // but its standard Android 11+ all-files settings activity is broken.
         targetSdk = 29
-        versionCode = 6
-        versionName = "0.3.1"
+        versionCode = 7
+        versionName = "0.4.0"
 
         ndk {
             // The target watch exposes only the 32-bit ARM ABI.
@@ -70,6 +70,8 @@ android {
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
+    // 1.4.1 is the latest Media3 line compatible with this project's compileSdk 34.
+    val media3Version = "1.4.1"
 
     implementation(composeBom)
     implementation("androidx.activity:activity-compose:1.9.3")
@@ -79,6 +81,9 @@ dependencies {
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.6")
+    implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.6")
+    implementation("androidx.media3:media3-exoplayer:$media3Version")
+    implementation("androidx.media3:media3-ui:$media3Version")
     implementation("androidx.wear.compose:compose-foundation:1.4.1")
     implementation("androidx.wear.compose:compose-material:1.4.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
