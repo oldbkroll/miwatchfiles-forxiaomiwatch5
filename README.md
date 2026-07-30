@@ -2,7 +2,7 @@
 
 WatchFiles 是一个面向 480×480 圆屏 Android 手表的轻量文件管理器，当前主要针对小米 Watch 5 的低内存、32 位和旧式存储权限环境开发。
 
-正式版本 `0.3.1` 已完成签名构建并发布为 GitHub Release。
+正式版本 `0.4.0` 已完成签名构建并发布为 GitHub Release。
 
 ## 已实现功能
 
@@ -13,6 +13,8 @@ WatchFiles 是一个面向 480×480 圆屏 Android 手表的轻量文件管理�
 - 设备诊断信息和文件详情
 - MIME 类型识别，以及通过系统应用打开文件
 - 低内存图片预览、缩放、平移和双击缩放
+- 本地视频内置播放、进度控制和外部应用兜底
+- 视频播放保持亮屏设置，以及版本和许可信息页
 - 新建文件夹、重命名、复制、移动和带确认的递归删除
 - 复制、移动和删除的冲突确认、取消处理和临时文件清理
 - UTF-8 纯文本分段查看
@@ -34,8 +36,8 @@ WatchFiles 是一个面向 480×480 圆屏 Android 手表的轻量文件管理�
 - `requestLegacyExternalStorage`：启用
 - ABI：`armeabi-v7a`
 - Debug 包名：`com.example.watchfiles.debug`
-- 正式版本：`0.3.1`，`versionCode=6`
-- Debug 版本：`0.3.1-debug`，`versionCode=6`
+- 正式版本：`0.4.0`，`versionCode=7`
+- Debug 版本：`0.4.0-debug`，`versionCode=7`
 
 ## 构建
 
@@ -98,12 +100,12 @@ adb -s <serial> shell pm install -r /data/local/tmp/watchfiles-debug.apk
 
 ## 当前限制与后续方向
 
-- 不内置音频播放器，音频和视频继续交给系统或其他应用打开
-- ZIP 查看、ZIP 解压和视频播放属于后续可选评估
+- 不内置音频播放器，音频继续交给系统或其他应用打开
+- 内置视频播放依赖手表系统解码器；拖动进度、后台返回与外部应用兜底仍待独立验收
 - 暂不提供收藏、最近目录、文件系统搜索、用户自定义排序或独立属性页
 - 暂不提供 APK 安装、局域网/WebDAV、Shizuku 或 root 后端
 - 不承诺进程终止恢复、任务持久化、自动重试、熄屏继续或为凑阈值构造的压力测试
-- 内置视频播放、ZIP 查看和 ZIP 解压属于后续可选评估
+- ZIP 查看和 ZIP 解压属于后续可选评估
 
 ## License
 

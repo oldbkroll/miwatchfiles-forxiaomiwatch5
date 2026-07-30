@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.rotary.onRotaryScrollEvent
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.layout.ContentScale
@@ -88,7 +89,9 @@ import androidx.wear.compose.material.ChipDefaults
 import androidx.wear.compose.material.ListHeader
 import androidx.wear.compose.material.MaterialTheme
 import androidx.wear.compose.material.PositionIndicator
+import androidx.wear.compose.material.Switch
 import androidx.wear.compose.material.Text
+import androidx.wear.compose.material.ToggleChip
 import androidx.core.content.FileProvider
 import com.example.watchfiles.browser.BrowserUiState
 import com.example.watchfiles.browser.BrowserMutationState
@@ -110,9 +113,12 @@ import com.example.watchfiles.interaction.CrownHapticPolicy
 import com.example.watchfiles.interaction.HapticCue
 import com.example.watchfiles.interaction.performWatchHaptic
 import com.example.watchfiles.interaction.shouldEmitLongPressHaptic
+import com.example.watchfiles.settings.VideoPlaybackSettings
 import com.example.watchfiles.text.TextDocumentMode
 import com.example.watchfiles.text.TextDocumentScreen
 import com.example.watchfiles.text.TextDocumentViewModel
+import com.example.watchfiles.video.VideoPlayerScreen
+import com.example.watchfiles.video.shouldUseBuiltInVideoPlayer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
@@ -128,7 +134,10 @@ internal enum class AppScreen {
     FILE_DETAILS,
     TEXT_DOCUMENT,
     IMAGE_VIEWER,
+    VIDEO_PLAYER,
     DEVICE_INFO,
+    SETTINGS,
+    ABOUT,
     NAME_EDITOR,
     TARGET_DIRECTORY,
     LARGE_OPERATION_CONFIRMATION,
@@ -315,6 +324,11 @@ private fun WatchFilesApp(
     }
 
     var screen by remember { mutableStateOf(AppScreen.HOME) }
+    val context = LocalContext.current
+    val videoPlaybackSettings = remember(context) { VideoPlaybackSettings(context) }
+    var keepScreenOnWhilePlaying by remember(videoPlaybackSettings) {
+        mutableStateOf(videoPlaybackSettings.keepScreenOnWhilePlaying())
+    }
     var selectedFile by remember { mutableStateOf<FileEntry?>(null) }
     var nameEditorRequest by remember { mutableStateOf<NameEditorRequest?>(null) }
     val browserState by browserViewModel.state.collectAsState()
@@ -376,7 +390,10 @@ private fun WatchFilesApp(
             AppScreen.FILE_DETAILS -> screen = AppScreen.BROWSER
             AppScreen.TEXT_DOCUMENT -> Unit
             AppScreen.IMAGE_VIEWER -> screen = AppScreen.FILE_DETAILS
+            AppScreen.VIDEO_PLAYER -> screen = AppScreen.FILE_DETAILS
             AppScreen.DEVICE_INFO -> screen = AppScreen.HOME
+            AppScreen.SETTINGS -> screen = AppScreen.HOME
+            AppScreen.ABOUT -> screen = AppScreen.SETTINGS
             AppScreen.NAME_EDITOR -> {
                 if (browserState.mutation != BrowserMutationState.Working) {
                     browserViewModel.consumeMutationResult()
@@ -419,6 +436,7 @@ private fun WatchFilesApp(
         AppScreen.HOME -> HomeScreen(
             onOpenDirectory = openBrowserDirectory,
             onOpenDeviceInfo = { screen = AppScreen.DEVICE_INFO },
+            onOpenSettings = { screen = AppScreen.SETTINGS },
         )
         AppScreen.BROWSER -> BrowserScreen(
             state = browserState,
@@ -487,11 +505,16 @@ private fun WatchFilesApp(
                     selectedFile = it
                     screen = AppScreen.IMAGE_VIEWER
                 },
+                onPlayVideo = {
+                    selectedFile = it
+                    screen = AppScreen.VIDEO_PLAYER
+                },
                 onNavigateBack = { screen = AppScreen.BROWSER },
             )
         } ?: HomeScreen(
             onOpenDirectory = openBrowserDirectory,
             onOpenDeviceInfo = { screen = AppScreen.DEVICE_INFO },
+            onOpenSettings = { screen = AppScreen.SETTINGS },
         )
         AppScreen.TEXT_DOCUMENT -> TextDocumentScreen(
             state = textState,
@@ -514,8 +537,30 @@ private fun WatchFilesApp(
         } ?: HomeScreen(
             onOpenDirectory = openBrowserDirectory,
             onOpenDeviceInfo = { screen = AppScreen.DEVICE_INFO },
+            onOpenSettings = { screen = AppScreen.SETTINGS },
+        )
+        AppScreen.VIDEO_PLAYER -> selectedFile?.let { entry ->
+            VideoPlayerScreen(
+                entry = entry,
+                keepScreenOnWhilePlaying = keepScreenOnWhilePlaying,
+                onOpenExternal = { onOpenFile(entry.path, identifyFileType(entry.path).mimeType) },
+                onNavigateBack = { screen = AppScreen.FILE_DETAILS },
+            )
+        } ?: HomeScreen(
+            onOpenDirectory = openBrowserDirectory,
+            onOpenDeviceInfo = { screen = AppScreen.DEVICE_INFO },
+            onOpenSettings = { screen = AppScreen.SETTINGS },
         )
         AppScreen.DEVICE_INFO -> DeviceInfoScreen()
+        AppScreen.SETTINGS -> SettingsScreen(
+            keepScreenOnWhilePlaying = keepScreenOnWhilePlaying,
+            onKeepScreenOnWhilePlayingChanged = { enabled ->
+                keepScreenOnWhilePlaying = enabled
+                videoPlaybackSettings.setKeepScreenOnWhilePlaying(enabled)
+            },
+            onOpenAbout = { screen = AppScreen.ABOUT },
+        )
+        AppScreen.ABOUT -> AboutScreen()
         AppScreen.NAME_EDITOR -> {
             val request = nameEditorRequest
             if (request == null) {
@@ -626,6 +671,7 @@ private fun PermissionScreen(
 private fun HomeScreen(
     onOpenDirectory: (Path) -> Unit,
     onOpenDeviceInfo: () -> Unit,
+    onOpenSettings: () -> Unit,
 ) {
     val root = remember { Environment.getExternalStorageDirectory().toPath() }
     val shortcuts = remember {
@@ -654,6 +700,58 @@ private fun HomeScreen(
                 onClick = onOpenDeviceInfo,
             )
         }
+        item {
+            AppChip(
+                label = "设置",
+                secondary = "视频播放与显示",
+                onClick = onOpenSettings,
+            )
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    keepScreenOnWhilePlaying: Boolean,
+    onKeepScreenOnWhilePlayingChanged: (Boolean) -> Unit,
+    onOpenAbout: () -> Unit,
+) {
+    RoundList {
+        item { ListHeader { Text("设置") } }
+        item {
+            ToggleChip(
+                checked = keepScreenOnWhilePlaying,
+                onCheckedChange = onKeepScreenOnWhilePlayingChanged,
+                label = { Text("视频播放保持亮屏") },
+                secondaryLabel = { Text("仅内置播放器播放时生效") },
+                toggleControl = {
+                    Switch(
+                        checked = keepScreenOnWhilePlaying,
+                        onCheckedChange = null,
+                    )
+                },
+            )
+        }
+        item {
+            AppChip(
+                label = "关于 WatchFiles",
+                secondary = "版本、许可与兼容信息",
+                onClick = onOpenAbout,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AboutScreen() {
+    RoundList {
+        item { ListHeader { Text("关于 WatchFiles") } }
+        item { DetailChip(label = "版本", value = BuildConfig.VERSION_NAME) }
+        item { DetailChip(label = "用途", value = "轻量圆屏文件管理器") }
+        item { DetailChip(label = "适配", value = "480×480 Android 手表") }
+        item { DetailChip(label = "包名", value = BuildConfig.APPLICATION_ID) }
+        item { DetailChip(label = "网络", value = "不申请网络权限") }
+        item { DetailChip(label = "许可证", value = "Apache License 2.0") }
     }
 }
 
@@ -935,6 +1033,7 @@ private fun FileDetailsScreen(
     onOpenFile: (Path, String) -> String?,
     onOpenText: (FileEntry) -> Unit,
     onPreviewImage: (FileEntry) -> Unit,
+    onPlayVideo: (FileEntry) -> Unit,
     onNavigateBack: () -> Unit,
 ) {
     val typeInfo = remember(entry.path) { identifyFileType(entry.path) }
@@ -956,6 +1055,23 @@ private fun FileDetailsScreen(
                     secondary = "内置低内存预览",
                     enabled = entry.isReadable,
                     onClick = { onPreviewImage(entry) },
+                )
+            }
+            item {
+                AppChip(
+                    label = "用其他应用打开",
+                    secondary = typeInfo.mimeType,
+                    enabled = entry.isReadable,
+                    onClick = { openError = onOpenFile(entry.path, typeInfo.mimeType) },
+                )
+            }
+        } else if (shouldUseBuiltInVideoPlayer(typeInfo)) {
+            item {
+                AppChip(
+                    label = "播放视频",
+                    secondary = "内置播放器",
+                    enabled = entry.isReadable,
+                    onClick = { onPlayVideo(entry) },
                 )
             }
             item {
