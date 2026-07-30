@@ -117,6 +117,7 @@ import com.example.watchfiles.settings.VideoPlaybackSettings
 import com.example.watchfiles.text.TextDocumentMode
 import com.example.watchfiles.text.TextDocumentScreen
 import com.example.watchfiles.text.TextDocumentViewModel
+import com.example.watchfiles.transfer.LanTransferService
 import com.example.watchfiles.video.VideoPlayerScreen
 import com.example.watchfiles.video.shouldUseBuiltInVideoPlayer
 import com.example.watchfiles.zip.ZipArchiveEntry
@@ -137,6 +138,7 @@ import java.util.Locale
 internal enum class AppScreen {
     HOME,
     BROWSER,
+    LAN_TRANSFER,
     FILE_DETAILS,
     TEXT_DOCUMENT,
     IMAGE_VIEWER,
@@ -349,6 +351,7 @@ private fun WatchFilesApp(
     val operationState by fileOperationCoordinator.state.collectAsState()
     val textState by textDocumentViewModel.state.collectAsState()
     val zipState by zipArchiveViewModel.state.collectAsState()
+    val lanTransferState by LanTransferService.state.collectAsState()
     var selectedZipEntry by remember { mutableStateOf<ZipArchiveEntry?>(null) }
     var pendingOperationSources by remember { mutableStateOf<List<Path>>(emptyList()) }
     var pendingOperationType by remember { mutableStateOf(FileOperationType.COPY) }
@@ -402,6 +405,7 @@ private fun WatchFilesApp(
                     navigateBrowserUp()
                 }
             }
+            AppScreen.LAN_TRANSFER -> screen = AppScreen.BROWSER
             AppScreen.FILE_DETAILS -> screen = AppScreen.BROWSER
             AppScreen.TEXT_DOCUMENT -> Unit
             AppScreen.IMAGE_VIEWER -> screen = AppScreen.FILE_DETAILS
@@ -482,6 +486,7 @@ private fun WatchFilesApp(
             onNavigateUp = navigateBrowserUp,
             onToggleHidden = browserViewModel::toggleHidden,
             onRefresh = browserViewModel::refresh,
+            onOpenLanTransfer = { screen = AppScreen.LAN_TRANSFER },
             onBeginSelection = { path ->
                 browserViewModel.beginSelection(path)
                 scope.launch { browserListState.scrollToItem(0) }
@@ -522,6 +527,14 @@ private fun WatchFilesApp(
                     screen = AppScreen.DELETE_CONFIRMATION
                 }
             },
+        )
+        AppScreen.LAN_TRANSFER -> LanTransferScreen(
+            state = lanTransferState,
+            selectedDirectory = browserState.currentPath,
+            onStart = { directory -> LanTransferService.start(context, directory) },
+            onStop = { LanTransferService.stop(context) },
+            onRefreshDirectory = browserViewModel::refresh,
+            onNavigateBack = { screen = AppScreen.BROWSER },
         )
         AppScreen.FILE_DETAILS -> selectedFile?.let { entry ->
             FileDetailsScreen(
@@ -843,7 +856,7 @@ private fun AboutScreen() {
         item { DetailChip(label = "用途", value = "轻量圆屏文件管理器") }
         item { DetailChip(label = "适配", value = "480×480 Android 手表") }
         item { DetailChip(label = "包名", value = BuildConfig.APPLICATION_ID) }
-        item { DetailChip(label = "网络", value = "不申请网络权限") }
+        item { DetailChip(label = "网络", value = "用户开启时提供局域网传输") }
         item { DetailChip(label = "许可证", value = "Apache License 2.0") }
     }
 }
@@ -857,6 +870,7 @@ private fun BrowserScreen(
     onNavigateUp: () -> Unit,
     onToggleHidden: () -> Unit,
     onRefresh: () -> Unit,
+    onOpenLanTransfer: () -> Unit,
     onBeginSelection: (Path) -> Unit,
     onToggleSelection: (Path) -> Unit,
     onSelectAll: (List<FileEntry>) -> Unit,
@@ -951,6 +965,13 @@ private fun BrowserScreen(
                     label = if (state.showHidden) "隐藏点文件" else "显示点文件",
                     secondary = "以 . 开头的文件",
                     onClick = onToggleHidden,
+                )
+            }
+            item {
+                AppChip(
+                    label = "局域网传输",
+                    secondary = "向当前文件夹上传或下载",
+                    onClick = onOpenLanTransfer,
                 )
             }
         }
@@ -1437,7 +1458,7 @@ private fun constrainImageOffset(
 }
 
 @Composable
-private fun DetailChip(label: String, value: String) {
+internal fun DetailChip(label: String, value: String) {
     AppChip(label = label, secondary = value, onClick = {})
 }
 

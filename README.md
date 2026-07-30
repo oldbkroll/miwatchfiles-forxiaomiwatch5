@@ -17,6 +17,7 @@ WatchFiles 是一个面向 480×480 圆屏 Android 手表的轻量文件管理�
 - 视频播放保持亮屏设置，以及版本和许可信息页
 - ZIP 压缩包只读浏览：虚拟目录、条目详情和安全大小限制
 - ZIP 安全解压：解压到同目录同名文件夹，确认覆盖并通过临时目录安全发布
+- 局域网文件传输：临时共享当前文件夹，扫码直达浏览器页面，并显示上传或下载进度
 - 新建文件夹、重命名、复制、移动和带确认的递归删除
 - 复制、移动和删除的冲突确认、取消处理和临时文件清理
 - UTF-8 纯文本分段查看
@@ -38,8 +39,8 @@ WatchFiles 是一个面向 480×480 圆屏 Android 手表的轻量文件管理�
 - `requestLegacyExternalStorage`：启用
 - ABI：`armeabi-v7a`
 - Debug 包名：`com.example.watchfiles.debug`
-- 正式版本：`0.5.0`，`versionCode=8`
-- Debug 版本：`0.5.0-debug`，`versionCode=8`
+- 正式版本：`0.6.0`，`versionCode=9`
+- Debug 版本：`0.6.0-debug`，`versionCode=9`
 
 ## 构建
 
@@ -105,7 +106,7 @@ adb -s <serial> shell pm install -r /data/local/tmp/watchfiles-debug.apk
 - 不内置音频播放器，音频继续交给系统或其他应用打开
 - 内置视频播放依赖手表系统解码器；拖动进度、后台返回与外部应用兜底仍待独立验收
 - 暂不提供收藏、最近目录、文件系统搜索、用户自定义排序或独立属性页
-- 暂不提供 APK 安装、局域网/WebDAV、Shizuku 或 root 后端
+- 暂不提供 APK 安装、WebDAV、局域网设备发现、Shizuku 或 root 后端
 - 不承诺进程终止恢复、任务持久化、自动重试、熄屏继续或为凑阈值构造的压力测试
 - ZIP 解压支持受控同目录覆盖流程；当前 ZIP 浏览不预览或导出包内文件
 
