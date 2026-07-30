@@ -119,11 +119,17 @@ import com.example.watchfiles.text.TextDocumentScreen
 import com.example.watchfiles.text.TextDocumentViewModel
 import com.example.watchfiles.video.VideoPlayerScreen
 import com.example.watchfiles.video.shouldUseBuiltInVideoPlayer
+import com.example.watchfiles.zip.ZipArchiveEntry
+import com.example.watchfiles.zip.ZipArchiveLoadState
+import com.example.watchfiles.zip.ZipArchiveViewModel
+import com.example.watchfiles.zip.isZipFile
+import com.example.watchfiles.zip.zipExtractionDirectoryName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.launch
 import java.nio.file.Path
+import java.nio.file.Files
 import java.text.DateFormat
 import java.util.Date
 import java.util.Locale
@@ -143,6 +149,10 @@ internal enum class AppScreen {
     LARGE_OPERATION_CONFIRMATION,
     DELETE_CONFIRMATION,
     FILE_OPERATION,
+    ZIP_OPERATION,
+    ZIP_CONTENTS,
+    ZIP_ENTRY_DETAILS,
+    ZIP_EXTRACTION_CONFIRMATION,
 }
 
 internal fun operationScreenForState(state: FileOperationState): AppScreen? = when (state) {
@@ -207,6 +217,7 @@ class MainActivity : ComponentActivity() {
     private val textDocumentViewModel by viewModels<TextDocumentViewModel> {
         TextDocumentViewModel.Factory(applicationContext)
     }
+    private val zipArchiveViewModel by viewModels<ZipArchiveViewModel>()
     private var hasStorageAccess by mutableStateOf(false)
     private val storagePermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions(),
@@ -229,6 +240,7 @@ class MainActivity : ComponentActivity() {
                     targetDirectoryViewModel = targetDirectoryViewModel,
                     fileOperationCoordinator = fileOperationCoordinator,
                     textDocumentViewModel = textDocumentViewModel,
+                    zipArchiveViewModel = zipArchiveViewModel,
                 )
             }
         }
@@ -317,6 +329,7 @@ private fun WatchFilesApp(
     targetDirectoryViewModel: TargetDirectoryViewModel,
     fileOperationCoordinator: FileOperationCoordinator,
     textDocumentViewModel: TextDocumentViewModel,
+    zipArchiveViewModel: ZipArchiveViewModel,
 ) {
     if (!hasStorageAccess) {
         PermissionScreen(onRequestPermission, onOpenAppSettings)
@@ -335,6 +348,8 @@ private fun WatchFilesApp(
     val targetState by targetDirectoryViewModel.state.collectAsState()
     val operationState by fileOperationCoordinator.state.collectAsState()
     val textState by textDocumentViewModel.state.collectAsState()
+    val zipState by zipArchiveViewModel.state.collectAsState()
+    var selectedZipEntry by remember { mutableStateOf<ZipArchiveEntry?>(null) }
     var pendingOperationSources by remember { mutableStateOf<List<Path>>(emptyList()) }
     var pendingOperationType by remember { mutableStateOf(FileOperationType.COPY) }
     val browserListState = rememberScalingLazyListState()
@@ -428,6 +443,15 @@ private fun WatchFilesApp(
                     screen = AppScreen.BROWSER
                 }
             }
+            AppScreen.ZIP_OPERATION -> {
+                if (zipState.loadState is ZipArchiveLoadState.Loading) zipArchiveViewModel.cancel()
+                screen = AppScreen.BROWSER
+            }
+            AppScreen.ZIP_CONTENTS -> {
+                if (!zipArchiveViewModel.navigateUp()) screen = AppScreen.ZIP_OPERATION
+            }
+            AppScreen.ZIP_ENTRY_DETAILS -> screen = AppScreen.ZIP_CONTENTS
+            AppScreen.ZIP_EXTRACTION_CONFIRMATION -> screen = AppScreen.ZIP_OPERATION
             AppScreen.HOME -> Unit
         }
     }
@@ -446,8 +470,14 @@ private fun WatchFilesApp(
                 browserViewModel.open(path)
             },
             onOpenFile = { entry ->
-                selectedFile = entry
-                screen = AppScreen.FILE_DETAILS
+                if (isZipFile(entry.path)) {
+                    selectedZipEntry = null
+                    zipArchiveViewModel.open(entry.path)
+                    screen = AppScreen.ZIP_OPERATION
+                } else {
+                    selectedFile = entry
+                    screen = AppScreen.FILE_DETAILS
+                }
             },
             onNavigateUp = navigateBrowserUp,
             onToggleHidden = browserViewModel::toggleHidden,
@@ -634,6 +664,69 @@ private fun WatchFilesApp(
             onCancel = fileOperationCoordinator::cancel,
             onDone = finishPendingOperation,
         )
+        AppScreen.ZIP_OPERATION -> ZipArchiveOperationScreen(
+            state = zipState,
+            onBrowseContents = { screen = AppScreen.ZIP_CONTENTS },
+            onRequestExtract = { screen = AppScreen.ZIP_EXTRACTION_CONFIRMATION },
+            onCancelLoading = {
+                zipArchiveViewModel.cancel()
+                screen = AppScreen.BROWSER
+            },
+            onNavigateBack = {
+                if (zipState.loadState is ZipArchiveLoadState.Loading) zipArchiveViewModel.cancel()
+                screen = AppScreen.BROWSER
+            },
+        )
+        AppScreen.ZIP_CONTENTS -> ZipArchiveContentsScreen(
+            state = zipState,
+            onNavigateUp = {
+                if (!zipArchiveViewModel.navigateUp()) screen = AppScreen.ZIP_OPERATION
+            },
+            onOpenDirectory = zipArchiveViewModel::openDirectory,
+            onOpenEntry = {
+                selectedZipEntry = it
+                screen = AppScreen.ZIP_ENTRY_DETAILS
+            },
+        )
+        AppScreen.ZIP_ENTRY_DETAILS -> selectedZipEntry?.let { entry ->
+            ZipArchiveEntryDetailsScreen(
+                entry = entry,
+                onNavigateBack = { screen = AppScreen.ZIP_CONTENTS },
+            )
+        } ?: ZipArchiveContentsScreen(
+            state = zipState,
+            onNavigateUp = {
+                if (!zipArchiveViewModel.navigateUp()) screen = AppScreen.ZIP_OPERATION
+            },
+            onOpenDirectory = zipArchiveViewModel::openDirectory,
+            onOpenEntry = { entry ->
+                selectedZipEntry = entry
+                screen = AppScreen.ZIP_ENTRY_DETAILS
+            },
+        )
+        AppScreen.ZIP_EXTRACTION_CONFIRMATION -> {
+            val contents = (zipState.loadState as? ZipArchiveLoadState.Ready)?.contents
+            val source = contents?.summary?.sourcePath
+            val parent = source?.parent
+            if (contents == null || source == null || parent == null) {
+                LaunchedEffect(Unit) { screen = AppScreen.ZIP_OPERATION }
+            } else {
+                val destination = parent.resolve(zipExtractionDirectoryName(source))
+                ZipExtractionConfirmationScreen(
+                    contents = contents,
+                    destination = destination,
+                    destinationExists = Files.exists(destination),
+                    onConfirm = {
+                        pendingOperationType = FileOperationType.EXTRACT
+                        pendingOperationSources = listOf(source)
+                        if (fileOperationCoordinator.start(FileOperationType.EXTRACT, listOf(source), parent)) {
+                            screen = AppScreen.FILE_OPERATION
+                        }
+                    },
+                    onCancel = { screen = AppScreen.ZIP_OPERATION },
+                )
+            }
+        }
     }
 }
 

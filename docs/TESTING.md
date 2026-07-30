@@ -1,5 +1,38 @@
 # 真机测试规范
 
+## M4 ZIP 只读浏览
+
+ZIP 首版仅支持 `.zip` 文件的只读浏览：点击 ZIP 后进入 ZIP 操作页，查看归档信息或虚拟目录；包内普通文件只显示条目详情，不预览、不导出、不交给外部应用。扫描不写设备存储，也不使用前台文件操作服务。
+
+本地 JVM 测试必须覆盖隐含目录、目录优先排序、安全路径拒绝、加密条目拒绝和超过 `5,000` 条目上限。当前固定安全边界为：源 ZIP 不超过 `512 MiB`、ZIP 中央目录条目不超过 `5,000`、声明解压后总大小不超过 `2 GiB`。损坏 ZIP、ZIP64/分卷 ZIP、加密 ZIP，或包含绝对路径、反斜杠、`.`、`..`、空路径段或冒号的条目，均应整体拒绝浏览。
+
+首次真机回归必须使用当次动态发现的 Watch 5，并准备一个普通 ZIP、一个带隐含目录的 ZIP、一个无效 ZIP。验证 ZIP 操作页、内容层级返回、条目详情、失败提示和返回文件浏览器；未完成前统一标记为 `PENDING_DEVICE_UI`。
+
+### 2026-07-30 初次 Watch 5 ZIP 浏览验证
+
+- 当前在线设备为 `192.168.31.60:36991`，属性为 `M2505W1` / `grasslte` / API 34；已安装当前 Debug APK。
+- 测试夹具仅写入 `M1Sandbox/M4ZipSmoke`：普通 ZIP `watchfiles-m4-zip-smoke.zip`（263 bytes，中央目录含 `docs/guide.txt` 与 `root.txt`，未显式包含 `docs/`）和无效 ZIP `watchfiles-m4-invalid.zip`（9 bytes）。
+- `PASS`：普通 ZIP 点击后直接进入“ZIP 操作”页，显示“浏览内容”和只读提示，以及 `2 个 ZIP 条目`；没有普通文件详情或外部应用入口。
+- `PASS`：内容页在根目录显示自动补出的 `docs` 文件夹及 `root.txt`，进入后显示 `guide.txt`；文件条目详情显示名称和 `docs/guide.txt` 路径。系统返回链按“条目详情 → docs → ZIP 根目录 → ZIP 操作页 → 文件夹”工作。
+- `PASS`：无效 ZIP 进入同一“ZIP 操作”页，并显示“无法浏览 / 不是有效的 ZIP 文件”。
+- 测试完成后已删除 `M1Sandbox/M4ZipSmoke` 和本机临时夹具；M1Sandbox 顶层无该目录，`AndroidRuntime` 审计为空。
+- 加密、路径穿越、ZIP64/分卷及大小阈值仍仅由 JVM 测试覆盖；本次不把它们写成已做真机验证。
+
+## M4 ZIP 安全解压
+
+解压固定发布到 ZIP 所在目录的同名文件夹。每次都显示确认页；同名目标存在时提示整体替换。执行由前台文件操作服务完成：先解压到同级临时目录，再将旧目标备份、新目录发布并清理备份。取消或写入失败前必须保留原目标并清理临时目录。
+
+本地 JVM 测试覆盖新目标发布、同名目录替换、运行中取消后的原目录保留与临时目录清理，以及 `16 MiB` 预留空间导致的预检拒绝。解压只接受 ZIP 读取层已验证的普通文件和目录；加密、路径不安全、ZIP64/分卷或非常规条目必须整体拒绝。
+
+### 2026-07-30 Watch 5 成功解压验证
+
+- 当前在线设备为 `192.168.31.60:36991`，属性为 `M2505W1` / `grasslte` / API 34；已安装修复后的 Debug APK。
+- 夹具仅写入 `M1Sandbox/M4ExtractSmoke`：`extract-smoke.zip`（253 bytes，含 `docs/new.txt` 和 `root.txt`）及预先存在的 `extract-smoke/old.txt`（`old-content`）。
+- `PASS`：ZIP 操作页显示“解压到 extract-smoke/”；确认页显示 2 个 ZIP 条目、预计 23 B 解压大小和“同名文件夹将整体替换”警告。
+- `PASS`：用户确认后，新目录包含 `docs/new.txt`（`new-content`）和 `root.txt`（`root-content`），旧 `old.txt` 不存在。未发现 `.watchfiles-extract-*` 或 `.watchfiles-backup-*` 残留。
+- `PASS`：`dumpsys notification` 未显示活动文件操作通知，`AndroidRuntime` 审计为空。
+- 验证结束后必须删除 `M1Sandbox/M4ExtractSmoke` 与本机临时 ZIP 夹具。
+
 ## M4 内置视频播放
 
 视频首版仅使用 Media3/ExoPlayer 播放本地文件，并依赖设备系统解码器；不承诺所有编码、后台音频、熄屏继续、进程恢复或播放进度持久化。进入视频详情时应优先打开内置播放器，文件详情仍保留“用其他应用打开”。

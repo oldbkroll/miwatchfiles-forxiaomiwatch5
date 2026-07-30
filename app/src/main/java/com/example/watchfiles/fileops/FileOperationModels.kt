@@ -2,7 +2,7 @@ package com.example.watchfiles.fileops
 
 import java.nio.file.Path
 
-enum class FileOperationType { COPY, MOVE, DELETE }
+enum class FileOperationType { COPY, MOVE, DELETE, EXTRACT }
 
 data class FileOperationRequest(
     val taskId: String,

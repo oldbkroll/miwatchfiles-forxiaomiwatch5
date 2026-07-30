@@ -156,24 +156,28 @@ private fun operationTitle(type: FileOperationType): String = when (type) {
     FileOperationType.COPY -> "正在复制"
     FileOperationType.MOVE -> "正在移动"
     FileOperationType.DELETE -> "正在删除"
+    FileOperationType.EXTRACT -> "正在解压"
 }
 
 private fun cancellationText(type: FileOperationType): String = when (type) {
     FileOperationType.COPY -> "停止并清理未发布项目"
     FileOperationType.MOVE -> "停止；已完成项目保留在目标"
     FileOperationType.DELETE -> "停止；已删除内容无法恢复"
+    FileOperationType.EXTRACT -> "停止并清理临时解压目录"
 }
 
 private fun cancellingTitle(type: FileOperationType): String = when (type) {
     FileOperationType.COPY -> "正在停止并清理临时文件…"
     FileOperationType.MOVE -> "正在停止；已完成项目保留在目标…"
     FileOperationType.DELETE -> "正在停止；已删除内容无法恢复…"
+    FileOperationType.EXTRACT -> "正在停止并清理临时目录…"
 }
 
 private fun completedTitle(type: FileOperationType): String = when (type) {
     FileOperationType.COPY -> "复制完成"
     FileOperationType.MOVE -> "移动完成"
     FileOperationType.DELETE -> "删除完成"
+    FileOperationType.EXTRACT -> "解压完成"
 }
 
 private fun partialCompletionTitle(type: FileOperationType): String = when (type) {
@@ -181,12 +185,14 @@ private fun partialCompletionTitle(type: FileOperationType): String = when (type
     FileOperationType.MOVE,
     -> "部分完成"
     FileOperationType.DELETE -> "部分删除"
+    FileOperationType.EXTRACT -> "部分解压"
 }
 
 private fun failedTitle(type: FileOperationType): String = when (type) {
     FileOperationType.COPY -> "复制失败"
     FileOperationType.MOVE -> "移动失败"
     FileOperationType.DELETE -> "删除失败"
+    FileOperationType.EXTRACT -> "解压失败"
 }
 
 private fun cancelledTitle(type: FileOperationType): String = when (type) {
@@ -194,6 +200,7 @@ private fun cancelledTitle(type: FileOperationType): String = when (type) {
     FileOperationType.MOVE,
     -> "任务已取消"
     FileOperationType.DELETE -> "删除已取消"
+    FileOperationType.EXTRACT -> "解压已取消"
 }
 
 private fun androidx.wear.compose.foundation.lazy.ScalingLazyListScope.terminal(

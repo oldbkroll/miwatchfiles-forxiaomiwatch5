@@ -48,4 +48,5 @@ private fun FileOperationType.displayName(): String = when (this) {
     FileOperationType.COPY -> "复制"
     FileOperationType.MOVE -> "移动"
     FileOperationType.DELETE -> "删除"
+    FileOperationType.EXTRACT -> "解压"
 }

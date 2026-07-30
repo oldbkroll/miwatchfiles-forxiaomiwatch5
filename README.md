@@ -2,7 +2,7 @@
 
 WatchFiles 是一个面向 480×480 圆屏 Android 手表的轻量文件管理器，当前主要针对小米 Watch 5 的低内存、32 位和旧式存储权限环境开发。
 
-正式版本 `0.4.0` 已完成签名构建并发布为 GitHub Release。
+正式版本 `0.5.0` 已完成签名构建并发布为 GitHub Release。
 
 ## 已实现功能
 
@@ -15,6 +15,8 @@ WatchFiles 是一个面向 480×480 圆屏 Android 手表的轻量文件管理�
 - 低内存图片预览、缩放、平移和双击缩放
 - 本地视频内置播放、进度控制和外部应用兜底
 - 视频播放保持亮屏设置，以及版本和许可信息页
+- ZIP 压缩包只读浏览：虚拟目录、条目详情和安全大小限制
+- ZIP 安全解压：解压到同目录同名文件夹，确认覆盖并通过临时目录安全发布
 - 新建文件夹、重命名、复制、移动和带确认的递归删除
 - 复制、移动和删除的冲突确认、取消处理和临时文件清理
 - UTF-8 纯文本分段查看
@@ -36,8 +38,8 @@ WatchFiles 是一个面向 480×480 圆屏 Android 手表的轻量文件管理�
 - `requestLegacyExternalStorage`：启用
 - ABI：`armeabi-v7a`
 - Debug 包名：`com.example.watchfiles.debug`
-- 正式版本：`0.4.0`，`versionCode=7`
-- Debug 版本：`0.4.0-debug`，`versionCode=7`
+- 正式版本：`0.5.0`，`versionCode=8`
+- Debug 版本：`0.5.0-debug`，`versionCode=8`
 
 ## 构建
 
@@ -105,7 +107,7 @@ adb -s <serial> shell pm install -r /data/local/tmp/watchfiles-debug.apk
 - 暂不提供收藏、最近目录、文件系统搜索、用户自定义排序或独立属性页
 - 暂不提供 APK 安装、局域网/WebDAV、Shizuku 或 root 后端
 - 不承诺进程终止恢复、任务持久化、自动重试、熄屏继续或为凑阈值构造的压力测试
-- ZIP 查看和 ZIP 解压属于后续可选评估
+- ZIP 解压支持受控同目录覆盖流程；当前 ZIP 浏览不预览或导出包内文件
 
 ## License
 

@@ -69,6 +69,7 @@ class FileOperationEngine(
     private val fastMover: FastMover = NioFastMover(),
     private val sourceDeleter: SourceDeleter = NioSourceDeleter(),
     private val storageRoot: () -> Path = { Paths.get("/storage/emulated/0") },
+    private val zipExtractionEngine: ZipExtractionEngine = ZipExtractionEngine(),
 ) : OperationEngineGateway {
     private var fileSystem: FileSystemOperations = NioFileSystemOperations()
     private var sourceProgressMeasurer: SourceProgressMeasurer = NioSourceProgressMeasurer()
@@ -104,6 +105,9 @@ class FileOperationEngine(
     ): EngineOutcome {
         if (request.type == FileOperationType.DELETE) {
             return executeDelete(request, scan, cancellation, onProgress)
+        }
+        if (request.type == FileOperationType.EXTRACT) {
+            return zipExtractionEngine.extract(request, scan, cancellation, onProgress)
         }
         var completed = 0
         var processedBytes = 0L
